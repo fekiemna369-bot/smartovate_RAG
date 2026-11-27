@@ -1,0 +1,48 @@
+@startuml 07-activites
+' Diagramme d'activites — Quel est le flux du processus ?
+' Pipeline d'ingestion (Epics 1 et 2), avec couloirs.
+title Système RAG Smartovate — Activités du pipeline d'ingestion
+
+|Ingénieur Cloud|
+start
+:Déposer les documents dans S3;
+:Lancer l'ingestion\n(tâche ECS ou CLI);
+
+|Script d'ingestion|
+:Créer l'index k-NN s'il n'existe pas\n(dimension 1024);
+:Lister les objets du bucket;
+while (Reste-t-il un document ?) is (oui)
+  if (Extension supportée ?) then (oui)
+    :Extraire le texte\n(pdfplumber / python-docx);
+    :Convertir les tableaux en Markdown;
+    :Nettoyer le texte;
+    if (Texte extrait ?) then (oui)
+      :Découper en chunks\n(~800 tokens, overlap 10 %);
+      |Amazon Bedrock|
+      repeat
+        :Générer l'embedding\n(Titan Text Embeddings V2);
+      repeat while (Throttling ?) is (oui, backoff exponentiel)
+      ->non;
+      |Script d'ingestion|
+      :Ajouter les chunks au lot;
+      if (Lot >= 50 chunks ?) then (oui)
+        |OpenSearch Serverless|
+        :Insertion en masse (_bulk);
+        |Script d'ingestion|
+      else (non)
+      endif
+    else (non)
+      :Marquer le document en échec;
+    endif
+  else (non)
+    :Ignorer le fichier;
+  endif
+endwhile (non)
+|OpenSearch Serverless|
+:Insérer le dernier lot;
+|Script d'ingestion|
+:Journaliser le rapport\n(documents OK / échecs, chunks indexés);
+|Ingénieur Cloud|
+:Consulter les logs CloudWatch;
+stop
+@enduml

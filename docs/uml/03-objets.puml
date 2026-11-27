@@ -1,0 +1,63 @@
+@startuml 03-objets
+' Diagramme d'objets — A quoi ressemble le systeme en execution ?
+' Instantane pendant la question « Que faire en cas d'incident P1 ? »
+title Système RAG Smartovate — Diagramme d'objets (instantané d'une requête)
+skinparam object {
+  BackgroundColor #FAFAFA
+  BorderColor #00607A
+}
+
+object "requete:ChatRequest" as req {
+  question = "Que faire en cas d'incident P1 ?"
+  top_k = 5
+}
+object "service:RagService" as svc {
+  top_k = 5
+  min_score = 0.0
+}
+object "embedder:TitanEmbedder" as emb {
+  model_id = "amazon.titan-embed-text-v2:0"
+  dimensions = 1024
+}
+object "store:OpenSearchVectorStore" as store {
+  index = "smartovate-kb"
+}
+object "generator:ClaudeGenerator" as gen {
+  model_id = "anthropic.claude-3-haiku..."
+  temperature = 0.0
+}
+object "extrait1:RetrievedChunk" as c1 {
+  filename = "procedure-gestion-incidents.md"
+  chunk_index = 0
+  score = 0.71
+}
+object "extrait2:RetrievedChunk" as c2 {
+  filename = "onboarding-consultant.md"
+  chunk_index = 0
+  score = 0.48
+}
+object "reponse:RagAnswer" as ans {
+  answer = "Accuser réception sous 15 min [1]..."
+  answered_from_context = true
+}
+object "source1:SourceReference" as s1 {
+  id = 1
+  filename = "procedure-gestion-incidents.md"
+  cited = true
+}
+object "source2:SourceReference" as s2 {
+  id = 2
+  filename = "onboarding-consultant.md"
+  cited = false
+}
+
+req -- svc
+svc -- emb
+svc -- store
+svc -- gen
+store -- c1
+store -- c2
+svc -- ans
+ans -- s1
+ans -- s2
+@enduml

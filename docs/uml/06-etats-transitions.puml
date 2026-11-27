@@ -1,0 +1,40 @@
+@startuml 06-etats-transitions
+' Diagramme d'etats-transitions — Comment un objet evolue-t-il ?
+' Cycle de vie d'un document de la base de connaissances.
+title Système RAG Smartovate — États d'un document
+skinparam state {
+  BackgroundColor #E8F4FA
+  BorderColor #00607A
+}
+
+state "Déposé" as Depose
+state "Ignoré" as Ignore
+state "Extrait" as Extrait
+state "Découpé" as Decoupe
+state "Indexé" as Indexe
+state "En échec" as Echec
+
+state "Vectorisation" as Vectorisation {
+  state "En cours" as EnCours
+  state "En attente (backoff)" as EnAttente
+  [*] --> EnCours
+  EnCours --> EnAttente : ThrottlingException
+  EnAttente --> EnCours : délai écoulé\n[tentatives < 5]
+  EnCours --> [*] : vecteurs générés
+}
+
+[*] --> Depose : upload S3
+Depose --> Ignore : [extension non supportée]
+Depose --> Extrait : extraire() [PDF | DOCX | MD]
+Depose --> Echec : extraire() [fichier corrompu\nou sans texte]
+Extrait --> Decoupe : chunk_document()\n(~800 tokens, overlap 10 %)
+Decoupe --> Vectorisation
+Vectorisation --> Echec : [tentatives épuisées]
+Vectorisation --> Indexe : bulk_index() [succès]
+Vectorisation --> Echec : bulk_index() [rejet OpenSearch]
+Indexe --> Indexe : interrogé par k-NN
+Indexe --> Depose : nouvelle version\n/ --recreate-index
+Echec --> Depose : correction du fichier
+Ignore --> [*]
+Indexe --> [*] : supprimé de la base
+@enduml

@@ -1,0 +1,27 @@
+# Local run against the real AWS resources (Bedrock, OpenSearch, S3).
+# Requires a .env file (see .env.example) and AWS credentials in ~/.aws.
+#   docker compose up --build     -> UI on http://localhost:8501
+services:
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    env_file: .env
+    environment:
+      AWS_PROFILE: ${AWS_PROFILE:-default}
+    volumes:
+      - ~/.aws:/home/appuser/.aws:ro
+    ports:
+      - "8000:8000"
+
+  ui:
+    build:
+      context: .
+      dockerfile: docker/ui.Dockerfile
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy

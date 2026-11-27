@@ -1,0 +1,9 @@
+# Copy to terraform.tfvars and adapt.
+aws_region  = "us-east-1"
+environment = "dev"
+
+# Your public IP (https://checkip.amazonaws.com) followed by /32.
+allowed_cidrs = ["203.0.113.10/32"]
+
+# Optional: your IAM user/role ARN, to run the ingestion from your laptop.
+# ingestion_principal_arns = ["arn:aws:iam::123456789012:user/emna"]

@@ -1,0 +1,32 @@
+@startuml 05-collaboration
+' Diagramme de collaboration (communication) — Quels objets communiquent ?
+' Meme scenario que le diagramme de sequence, vu sous l'angle des liens.
+title Système RAG Smartovate — Diagramme de collaboration « Poser une question »
+skinparam object {
+  BackgroundColor #E8F4FA
+  BorderColor #00607A
+}
+allowmixing
+left to right direction
+
+actor Consultant
+object ":Streamlit" as UI
+object ":API FastAPI" as API
+object ":RagService" as RAG
+object ":TitanEmbedder" as EMB
+object ":OpenSearchVectorStore" as VS
+object ":ClaudeGenerator" as GEN
+object ":Amazon Bedrock" as BR
+object ":OpenSearch Serverless" as AOSS
+
+Consultant -- UI : "1: saisirQuestion()\n16: afficherRéponse()"
+UI -- API : "2: POST /api/chat\n15: 200 OK"
+API -- RAG : "3: answer()\n14: RagAnswer"
+RAG -- EMB : "4: embed(question)\n6: vecteur"
+EMB -- BR : "5: InvokeModel(Titan)"
+RAG -- VS : "7: search(vecteur, k)\n9: extraits"
+VS -- AOSS : "8: requête k-NN"
+RAG -- GEN : "10: generate()\n12: réponse"
+GEN -- BR : "11: Converse(Claude 3)"
+RAG -- RAG : "13: citations + liens"
+@enduml

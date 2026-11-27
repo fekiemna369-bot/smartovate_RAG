@@ -1,0 +1,65 @@
+@startuml 04-sequence
+' Diagramme de sequence — Dans quel ordre les objets interagissent ?
+title Système RAG Smartovate — Séquence « Poser une question »
+skinparam sequence {
+  LifeLineBorderColor #00607A
+  ParticipantBackgroundColor #E8F4FA
+}
+autonumber
+
+actor Consultant
+participant "Interface\nStreamlit" as UI
+participant "API FastAPI\n/api/chat" as API
+participant ":RagService" as RAG
+participant ":TitanEmbedder" as EMB
+participant ":OpenSearchVectorStore" as VS
+participant ":ClaudeGenerator" as GEN
+participant "Amazon Bedrock" as BR
+database "OpenSearch\nServerless" as AOSS
+
+Consultant -> UI : saisir la question
+activate UI
+UI -> API : POST /api/chat {question, history, top_k}
+activate API
+API -> RAG : answer(question, history, top_k)
+activate RAG
+
+RAG -> EMB : embed(question)
+activate EMB
+EMB -> BR : InvokeModel(titan-embed-text-v2)
+BR --> EMB : vecteur [1024]
+EMB --> RAG : vecteur
+deactivate EMB
+
+RAG -> VS : search(vecteur, k=5)
+activate VS
+VS -> AOSS : requête k-NN (HNSW)
+AOSS --> VS : Top-K extraits + sources
+VS --> RAG : list[RetrievedChunk]
+deactivate VS
+
+alt aucun extrait pertinent
+  RAG --> API : « Je ne dispose pas de cette information »
+else extraits trouvés
+  RAG -> GEN : generate(question, extraits, historique)
+  activate GEN
+  GEN -> BR : Converse(Claude 3, system prompt strict, temperature=0)
+  BR --> GEN : réponse avec citations [n]
+  GEN --> RAG : Generation
+  deactivate GEN
+  RAG -> RAG : extraire les citations,\nliens S3 présignés
+  RAG --> API : RagAnswer
+end
+deactivate RAG
+
+API --> UI : 200 {answer, sources, latency_ms}
+deactivate API
+UI --> Consultant : réponse + liens vers les documents sources
+deactivate UI
+
+note over VS, AOSS
+  Timeout / HTTP 429 / 5xx :
+  retry avec backoff exponentiel,
+  puis HTTP 504 si l'échec persiste (Bug 2)
+end note
+@enduml

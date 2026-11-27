@@ -1,0 +1,136 @@
+@startuml 02-classes
+' Diagramme de classes — Comment est structure le systeme ?
+title Système RAG Smartovate — Diagramme de classes
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FAFAFA
+  BorderColor #00607A
+  HeaderBackgroundColor #E8F4FA
+}
+hide empty members
+
+package "Domaine (models.py)" {
+  class RawDocument {
+    +source: str
+    +filename: str
+    +doc_type: str
+    +data: bytes
+    +last_modified: datetime
+  }
+  class Document {
+    +text: str
+    +source: str
+    +filename: str
+    +doc_type: str
+    +last_modified: datetime
+  }
+  class Chunk {
+    +text: str
+    +source: str
+    +chunk_index: int
+    +embedding: list[float]
+    +to_index_document(ingested_at): dict
+  }
+  class RetrievedChunk {
+    +text: str
+    +source: str
+    +filename: str
+    +chunk_index: int
+    +score: float
+  }
+  class SourceReference {
+    +id: int
+    +filename: str
+    +url: str
+    +snippet: str
+    +score: float
+    +cited: bool
+  }
+  class RagAnswer {
+    +answer: str
+    +answered_from_context: bool
+    +model_id: str
+    +usage: dict
+  }
+}
+
+package "Ingestion" {
+  class "extraction" as Extraction <<module>> {
+    +iter_s3_documents(s3, bucket, prefix)
+    +parse_document(raw): Document
+    +clean_text(text): str
+    +table_to_markdown(rows): str
+  }
+  class "chunking" as Chunking <<module>> {
+    +chunk_document(doc, size, overlap): list[Chunk]
+    +estimate_tokens(text): int
+  }
+  class IngestionReport {
+    +documents_seen: int
+    +documents_failed: dict
+    +chunks_indexed: int
+    +chunks_failed: int
+    +log_summary()
+  }
+}
+
+package "Moteur RAG" {
+  class TitanEmbedder {
+    +model_id: str
+    +dimensions: int
+    +embed(text): list[float]
+    +embed_many(texts)
+  }
+  class OpenSearchVectorStore {
+    +index: str
+    +dimensions: int
+    +ensure_index(): bool
+    +bulk_index(chunks, batch_size): BulkResult
+    +search(vector, k): list[RetrievedChunk]
+  }
+  class BulkResult {
+    +indexed: int
+    +failed: int
+    +errors: list[str]
+  }
+  class ClaudeGenerator {
+    +model_id: str
+    +temperature: float = 0
+    +generate(question, chunks, history): Generation
+  }
+  class RagService {
+    +top_k: int
+    +min_score: float
+    +retrieve(question, top_k): list[RetrievedChunk]
+    +answer(question, history, top_k): RagAnswer
+    +link_for(source): str
+  }
+}
+
+package "API (FastAPI)" {
+  class ChatRequest {
+    +question: str
+    +history: list[ChatMessage]
+    +top_k: int
+  }
+  class ChatResponse {
+    +answer: str
+    +sources: list[SourceOut]
+    +latency_ms: int
+  }
+}
+
+Extraction ..> RawDocument : lit
+Extraction ..> Document : produit
+Chunking ..> Chunk : produit
+Document "1" *-- "1..*" Chunk : découpé en >
+RagService o-- "1" TitanEmbedder
+RagService o-- "1" OpenSearchVectorStore
+RagService o-- "1" ClaudeGenerator
+RagService ..> RagAnswer : crée
+RagAnswer "1" *-- "0..*" SourceReference
+OpenSearchVectorStore ..> RetrievedChunk : retourne
+OpenSearchVectorStore ..> BulkResult : retourne
+ChatRequest ..> RagService : traité par
+RagService ..> ChatResponse
+@enduml

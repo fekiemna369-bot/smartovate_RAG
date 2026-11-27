@@ -1,0 +1,49 @@
+@startuml 01-cas-utilisation
+' Diagramme de cas d'utilisation — A quoi sert le systeme ?
+title Système RAG Smartovate — Diagramme de cas d'utilisation
+left to right direction
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor #E8F4FA
+  BorderColor #00607A
+}
+
+actor "Consultant" as consultant
+actor "Ingénieur Cloud\n(administrateur)" as admin
+actor "Amazon Bedrock" as bedrock <<système>>
+actor "Amazon OpenSearch\nServerless" as aoss <<système>>
+
+rectangle "Système RAG Smartovate" {
+  usecase "Poser une question\nen langage naturel" as UC1
+  usecase "Consulter les documents\nsources cités" as UC2
+  usecase "Gérer la conversation\n(historique, nouvelle session)" as UC3
+  usecase "Rechercher les extraits\npertinents (k-NN)" as UC4
+  usecase "Générer une réponse\nsourcée" as UC5
+  usecase "Déposer des documents\n(PDF, DOCX, Markdown)" as UC6
+  usecase "Lancer l'ingestion" as UC7
+  usecase "Extraire et nettoyer\nle texte" as UC8
+  usecase "Découper et vectoriser\nles chunks" as UC9
+  usecase "Indexer les vecteurs" as UC10
+  usecase "Déployer l'infrastructure\n(Terraform)" as UC11
+  usecase "Recréer l'index" as UC12
+}
+
+consultant --> UC1
+consultant --> UC3
+UC2 .> UC1 : <<extend>>
+UC1 ..> UC4 : <<include>>
+UC1 ..> UC5 : <<include>>
+
+admin --> UC6
+admin --> UC7
+admin --> UC11
+UC7 ..> UC8 : <<include>>
+UC7 ..> UC9 : <<include>>
+UC7 ..> UC10 : <<include>>
+UC12 .> UC7 : <<extend>>
+
+UC4 --> aoss
+UC5 --> bedrock
+UC9 --> bedrock
+UC10 --> aoss
+@enduml
